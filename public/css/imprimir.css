@@ -1,0 +1,33 @@
+@media print {
+    /* Oculta todo excepto el contenedor de impresión */
+    body * {
+        visibility: hidden;
+    }
+
+    #contenedor-impresion,
+    #contenedor-impresion * {
+        visibility: visible;
+    }
+
+    #additional-info{
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        
+    }
+    #additional-footer{
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        
+    }
+    #contenedor-impresion {
+        position: absolute;
+        top: 0;
+        left: 0;
+        background-color: rgb(255, 255, 255); /* Asegurar fondo blanco */
+        border: 1px solid black; /* Añadir borde */
+        width: 1000px;
+        height: 800px;
+    
+    }
+  
+}
