@@ -228,10 +228,10 @@
             <table class="stats-table">
                 <thead>
                     <tr>
-                        <th>Método de Pago</th>
-                        <th>Ingresos</th>
-                        <th>Egresos</th>
-                        <th>Total</th>
+                        <th style="color: black;">Método de Pago</th>
+                        <th style="color: black;">Ingresos</th>
+                        <th style="color: black;">Egresos</th>
+                        <th style="color: black;">Total</th>
                     </tr>
                 </thead>
                 <tbody>

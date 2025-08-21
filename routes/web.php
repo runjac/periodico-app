@@ -130,6 +130,10 @@ Route::middleware(['auth'])->group(function(){
     Route::get('/control/id_product', [ControlController::class, 'getstock'])->name('consultar.stock');
     Route::get('/consultar/codeproducto', [ProductController::class, 'consultarCodeProducto'])->name('consultar.codeproducto');
 
+    
+    Route::get('stock/{id}/edit', [StockController::class, 'edit'])->name('Stock.edit');
+    Route::post('stock/{id}', [StockController::class, 'update'])->name('Stock.update');
+
     Route::resource('Productos',ProductController::class);
     Route::resource('Usuarios',UserController::class);
     Route::resource('Proveedores',SupplierController::class);

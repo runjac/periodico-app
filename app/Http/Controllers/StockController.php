@@ -210,6 +210,30 @@ class StockController extends Controller
             ->header('Content-Type', 'text/csv')
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
     }
+
+    public function edit($id)
+    {
+        $stock = Stock::findOrFail($id);
+        return response()->json($stock);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $request->validate([
+            'stock' => 'required|numeric|min:0',
+        ],[
+            'stock.required' => 'El campo stock es obligatorio.',
+            'stock.numeric' => 'El campo stock debe ser un número.',
+            'stock.min' => 'El campo stock no puede ser negativo.',
+        ]); 
+        $stock = Stock::findOrFail($id);
+        $stock->stock = $request->input('stock');
+        $stock->save();
+
+        
+        return response()->json(['message' => 'Stock actualizado correctamente']);
+    }
+
 }
 
 

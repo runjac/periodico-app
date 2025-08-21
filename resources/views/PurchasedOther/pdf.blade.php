@@ -1,252 +1,239 @@
+
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Reporte de Otros Gastos</title>
+    <title>Lista de Otros Gastos</title>
     <style>
-        * {
-            margin: 5px;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
         body {
-            font-family: 'Arial', sans-serif;
-            font-size: 12px;
-            line-height: 1.4;
-            color: #333;
-            background-color: #fff;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #222;
+            background: #fff;
+            margin: 0;
+            padding: 0;
         }
-        
         .header {
             text-align: center;
-            margin-bottom: 30px;
-            padding: 20px;
-            border-bottom: 3px solid #20c997;
-            background-color: #f8f9fa;
+            padding: 18px 0 8px 0;
         }
-        
         .header h1 {
-            color: #20c997;
-            font-size: 24px;
-            margin-bottom: 5px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 2px;
+        }
+        .header p {
+            font-size: 11px;
+            color: #222;
+            margin-bottom: 0;
+        }
+        .divider {
+            border-top: 1.5px solid #007bff;
+            margin: 12px 0 16px 0;
+        }
+        .info-section {
+            max-width: 600px;
+            margin: 0 auto 12px auto;
+            background: #f7fafd;
+            border-radius: 6px;
+            border: 1px solid #e3e3e3;
+            padding: 10px 16px;
+        }
+        .info-section h3 {
+            color: #007bff;
+            font-size: 14px;
+            margin-bottom: 8px;
             font-weight: bold;
         }
-        
-        .header p {
-            color: #6c757d;
-            font-size: 14px;
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0;
         }
-        
-        .info-section {
-            margin-bottom: 25px;
-            padding: 15px;
-            background-color: #f8f9fa;
-            border-radius: 5px;
-            border-left: 4px solid #20c997;
+        .info-table td {
+            font-size: 13px;
+            padding: 4px 6px;
+            border-bottom: 1px solid #e3e3e3;
         }
-        
-        .info-section h3 {
-            color: #20c997;
-            font-size: 16px;
-            margin-bottom: 10px;
+        .info-table .label {
+            font-weight: bold;
+            color: #007bff;
+            width: 40%;
         }
-        
         .expense-section {
-            margin-bottom: 30px;
-            border: 1px solid #dee2e6;
-            border-radius: 8px;
+            max-width: 600px;
+            margin: 0 auto 12px auto;
+            border-radius: 6px;
+            background: #fff;
+            border: 1px solid #e3e3e3;
             overflow: hidden;
             page-break-inside: avoid;
         }
-        
         .expense-header {
-            background-color: #20c997;
-            color: white;
-            padding: 15px;
+            background: #007bff;
+            color: #fff;
+            padding: 8px 12px;
             font-weight: bold;
+            font-size: 13px;
         }
-        
         .expense-info {
-            padding: 15px;
-            background-color: #f8f9fa;
-            border-bottom: 1px solid #dee2e6;
+            padding: 6px 12px;
+            background-color: #f7fafd;
+            border-bottom: 1px solid #e3e3e3;
         }
-        
-        .expense-info .row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
+        .expense-info-table {
+            width: 100%;
+            border-collapse: collapse;
         }
-        
-        .expense-info .label {
+        .expense-info-table td {
+            font-size: 13px;
+            padding: 3px 6px;
+            border-bottom: 1px solid #e3e3e3;
+        }
+        .expense-info-table .label {
             font-weight: bold;
-            color: #495057;
+            color: #007bff;
+            width: 40%;
         }
-        
         .others-table {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 0;
         }
-        
         .others-table th {
-            background-color: #e9ecef;
-            color: #495057;
+            background: #007bff;
+            color: #fff;
             font-weight: bold;
-            padding: 12px 8px;
+            padding: 7px 4px;
             text-align: left;
-            border-bottom: 2px solid #dee2e6;
-            font-size: 11px;
+            border-bottom: 1.5px solid #007bff;
+            font-size: 13px;
         }
-        
         .others-table td {
-            padding: 10px 8px;
-            border-bottom: 1px solid #dee2e6;
+            padding: 5px 4px;
+            border-bottom: 1px solid #e3e3e3;
             vertical-align: top;
+            background-color: #fff;
+            font-size: 13px;
         }
-        
-        .others-table tr:nth-child(even) {
-            background-color: #f8f9fa;
+        .others-table tr:nth-child(even) td {
+            background-color: #f7fafd;
         }
-        
         .detail-name {
             font-weight: bold;
-            color: #495057;
+            color: #222;
         }
-        
         .quantity-badge {
-            background-color: #20c997;
-            color: white;
-            padding: 4px 8px;
-            border-radius: 12px;
-            font-size: 10px;
+            background: #007bff;
+            color: #fff;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-size: 12px;
             font-weight: bold;
         }
-        
         .price {
             font-weight: bold;
             text-align: right;
+            color: #222;
         }
-        
         .total-section {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-top: 2px solid #20c997;
+            background: #f7fafd;
+            padding: 7px 12px;
+            border-top: 1.5px solid #007bff;
         }
-        
         .total-row {
             display: flex;
             justify-content: space-between;
             margin-bottom: 5px;
+            font-size: 13px;
         }
-        
         .total-final {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
-            color: #20c997;
-            border-top: 1px solid #dee2e6;
-            padding-top: 8px;
-            margin-top: 8px;
+            color: #007bff;
+            border-top: 1px solid #e3e3e3;
+            padding-top: 7px;
+            margin-top: 7px;
         }
-        
         .footer {
-            margin-top: 30px;
+            margin: 18px 0 0 0;
             text-align: center;
             color: #6c757d;
-            font-size: 10px;
-            border-top: 1px solid #dee2e6;
-            padding-top: 15px;
+            font-size: 11px;
+            border-top: 1px solid #e3e3e3;
+            padding-top: 10px;
         }
-        
         .no-data {
             text-align: center;
-            padding: 40px;
+            padding: 30px 0;
             color: #6c757d;
             font-style: italic;
-        }
-        
-        .summary-stats {
-            display: flex;
-            justify-content: space-around;
-            margin-bottom: 20px;
-        }
-        
-        .stat-box {
-            text-align: center;
-            padding: 15px;
-            background-color: #f8f9fa;
-            border-radius: 5px;
-            border: 1px solid #dee2e6;
-            flex: 1;
-            margin: 0 5px;
-        }
-        
-        .stat-number {
-            font-size: 18px;
-            font-weight: bold;
-            color: #20c997;
-        }
-        
-        .stat-label {
-            font-size: 12px;
-            color: #6c757d;
-            margin-top: 5px;
+            background: #fff;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(25,118,210,0.07);
+            margin: 18px auto;
+            max-width: 600px;
         }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>REPORTE DE OTROS GASTOS</h1>
-        <p>Generado el {{ date('d/m/Y H:i:s') }}</p>
+        <h1>Lista de Otros Gastos</h1>
+        <p>Fecha de generación: {{ date('d/m/Y H:i:s') }}</p>
+        <div class="divider"></div>
     </div>
 
     @if($expenses->count() > 0)
-        <div class="summary-stats">
-            <div class="stat-box">
-                <div class="stat-number">{{ $expenses->count() }}</div>
-                <div class="stat-label">Total Recibos</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-number">{{ $expenses->sum(function($e) { return $e->receipts->purchasedOthers->count(); }) }}</div>
-                <div class="stat-label">Total Items</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-number">S/ {{ number_format($expenses->sum(function($e) { return $e->receipts->total; }), 2) }}</div>
-                <div class="stat-label">Total Gastado</div>
-            </div>
+        <div class="info-section">
+            <h3>Resumen General</h3>
+            <table class="info-table">
+                <tr>
+                    <td class="label">Período:</td>
+                    <td>{{ $expenses->min('date') }} al {{ $expenses->max('date') }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Total de Recibos:</td>
+                    <td>{{ $expenses->count() }}</td>
+                </tr>
+                <tr>
+                    <td class="label">Total de Items:</td>
+                    <td>{{ $expenses->sum(function($e) { return $e->receipts->purchasedOthers->sum('amount'); }) }} unidades</td>
+                </tr>
+                <tr>
+                    <td class="label">Monto Total Gastado:</td>
+                    <td><strong>S/ {{ number_format($expenses->sum(function($e) { return $e->receipts->total; }), 2) }}</strong></td>
+                </tr>
+            </table>
         </div>
 
         @foreach($expenses as $expense)
             <div class="expense-section">
                 <div class="expense-header">
                     {{ $expense->receipts->receipt_type }} #{{ $expense->receipts->number ?? 'Sin número' }} - {{ $expense->date }}
-                    @if($expense->description)
-                        <br><small>{{ $expense->description }}</small>
-                    @endif
                 </div>
-                
                 <div class="expense-info">
-                    <div class="row">
-                        <span class="label">Proveedor:</span>
-                        <span>{{ $expense->receipts->suppliers->razon_social ?? 'Sin proveedor' }}</span>
-                    </div>
-                    <div class="row">
-                        <span class="label">Método de Pago:</span>
-                        <span>{{ $expense->receipts->payment_type }}</span>
-                    </div>
-                    <div class="row">
-                        <span class="label">Tipo:</span>
-                        <span>{{ $expense->expense_type }}</span>
-                    </div>
-                    @if($expense->description)
-                    <div class="row">
-                        <span class="label">Descripción:</span>
-                        <span>{{ $expense->description }}</span>
-                    </div>
-                    @endif
+                    <table class="expense-info-table">
+                        <tr>
+                            <td class="label">Proveedor:</td>
+                            <td>{{ $expense->receipts->suppliers->razon_social ?? 'Sin proveedor' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="label">Método de Pago:</td>
+                            <td>{{ $expense->receipts->payment_type }}</td>
+                        </tr>
+                        <tr>
+                            <td class="label">Tipo:</td>
+                            <td>{{ $expense->expense_type }}</td>
+                        </tr>
+                        @if($expense->description)
+                        <tr>
+                            <td class="label">Descripción:</td>
+                            <td>{{ $expense->description }}</td>
+                        </tr>
+                        @endif
+                    </table>
                 </div>
-
                 @if($expense->receipts->purchasedOthers->count() > 0)
                     <table class="others-table">
                         <thead>
@@ -261,7 +248,7 @@
                             @foreach($expense->receipts->purchasedOthers as $other)
                                 <tr>
                                     <td>
-                                        <div class="detail-name">{{ $other->detail }}</div>
+                                        <span class="detail-name">{{ $other->detail }}</span>
                                     </td>
                                     <td>
                                         <span class="quantity-badge">{{ $other->amount }}</span>
@@ -273,7 +260,6 @@
                         </tbody>
                     </table>
                 @endif
-
                 <div class="total-section">
                     <div class="total-row">
                         <span>Subtotal:</span>
@@ -290,35 +276,14 @@
                 </div>
             </div>
         @endforeach
-
-        <div class="info-section">
-            <h3>Resumen General</h3>
-            <div class="row">
-                <span class="label">Período:</span>
-                <span>{{ $expenses->min('date') }} al {{ $expenses->max('date') }}</span>
-            </div>
-            <div class="row">
-                <span class="label">Total de Recibos:</span>
-                <span>{{ $expenses->count() }}</span>
-            </div>
-            <div class="row">
-                <span class="label">Total de Items:</span>
-                <span>{{ $expenses->sum(function($e) { return $e->receipts->purchasedOthers->sum('amount'); }) }} unidades</span>
-            </div>
-            <div class="row">
-                <span class="label">Monto Total Gastado:</span>
-                <span><strong>S/ {{ number_format($expenses->sum(function($e) { return $e->receipts->total; }), 2) }}</strong></span>
-            </div>
-        </div>
     @else
         <div class="no-data">
             <h3>No hay datos para mostrar</h3>
             <p>No se encontraron recibos de otros gastos en el período seleccionado.</p>
         </div>
     @endif
-
     <div class="footer">
-        <p>Reporte generado automáticamente el {{ date('d/m/Y') }} a las {{ date('H:i:s') }}</p>
+        <p>Este reporte fue generado automáticamente el {{ date('d/m/Y') }} a las {{ date('H:i:s') }}.</p>
         <p>Sistema de Gestión - Otros Gastos</p>
     </div>
 </body>

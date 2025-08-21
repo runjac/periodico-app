@@ -6,8 +6,7 @@
     <title>Control de Consumo de Productos</title>
     <style>
         body {
-            font-family: Arial, sans-serif;
-            font-size: 10px;
+c            font-size: 10px;
             margin: 20px;
         }
         .header {

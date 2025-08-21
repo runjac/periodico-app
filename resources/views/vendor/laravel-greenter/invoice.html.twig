@@ -45,7 +45,7 @@
                             <td width="50%" valign="top" style="padding:6px 4px;">
                                 <strong>Razón Social:</strong> {{ cl.rznSocial }}<br>
                                 <strong>{{ cl.tipoDoc|catalog('06') }}:</strong> {{ cl.numDoc }}<br>
-                                <strong>Dirección:</strong> {% if cl.address %}{{ cl.address.direccion }}-{{ cl.address.departamento }}-{{ cl.address.provincia }}-{{ cl.address.distrito }}{% endif %}
+                                <strong>Dirección:</strong> {% if cl.address %}{{ cl.address.direccion }}{% endif %}
                             </td>
                             <td width="50%" valign="top" style="padding:6px 4px;">
                                 <strong>Fecha Emisión:</strong> {{ doc.fechaEmision|date('d/m/Y') }}

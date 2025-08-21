@@ -301,3 +301,22 @@
 @if ($rol === 'invitado')
     {{-- Solo menú básico, solo lectura --}}
 @endif
+
+<script>
+$(document).ready(function() {
+    // Abrir/cerrar submenús al hacer clic
+    $('.nav-link[data-bs-toggle="collapse"]').on('click', function(e) {
+        var target = $(this).attr('href');
+        $(target).collapse('toggle');
+    });
+
+    // Opcional: abrir submenú al pasar el mouse (hover)
+    $('.nav-link[data-bs-toggle="collapse"]').hover(function() {
+        var target = $(this).attr('href');
+        $(target).collapse('show');
+    }, function() {
+        var target = $(this).attr('href');
+        $(target).collapse('hide');
+    });
+});
+</script>

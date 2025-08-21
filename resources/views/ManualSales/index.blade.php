@@ -1164,25 +1164,33 @@
                                     });
 
                                     Swal.fire({
-                                        icon: "error",
-                                        title: "Error",
+                                        icon: "warning",
+                                        title: "advertencia",
                                         html: errorMessage,
                                         timer: 5000,
                                         showConfirmButton: true
                                     });
-                                } else {
+                                }                                 // ...existing code...
+                                else {
                                     let msg = "Ocurrió un error inesperado.";
-                                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                                        msg = xhr.responseJSON.message;
+                                    if (xhr.responseJSON) {
+                                        if (xhr.responseJSON.message && xhr.responseJSON.message.trim() !== "") {
+                                            msg = xhr.responseJSON.message;
+                                        } else if (typeof xhr.responseJSON === 'string' && xhr.responseJSON.trim() !== "") {
+                                            msg = xhr.responseJSON;
+                                        } else if (xhr.responseText && xhr.responseText.trim() !== "") {
+                                            msg = xhr.responseText;
+                                        }
                                     }
                                     Swal.fire({
-                                        icon: "error",
-                                        title: "Error",
-                                        text: msg,
+                                        icon: "warning",
+                                        title: "advertencia",
+                                        html: `<div style="font-size:1.2em;">${msg}</div>`,
                                         timer: 5000,
                                         showConfirmButton: true
                                     });
                                 }
+                                // ...existing code...
                             }
                         });
                     }

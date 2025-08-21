@@ -31,16 +31,17 @@ use Illuminate\Support\Facades\DB;
 
 class ManualSalesController extends Controller
 {
-    public function index(){
+    public function index()
+    {
         $customers = Customer::all();
 
         $expenses = Expense::where('expense_type', 'Venta manual')
             ->whereNotIn('id', [185, 186])
             ->with([
-            'receipts.customers',
-            'receipts.manualSales',
-            'receipts.creditNote',
-            'receipts.cuotas',
+                'receipts.customers',
+                'receipts.manualSales',
+                'receipts.creditNote',
+                'receipts.cuotas',
             ])
             ->orderBy('id', 'desc')
             ->paginate(10);
@@ -51,7 +52,8 @@ class ManualSalesController extends Controller
         ]);
     }
 
-    public function store(Request $request){
+    public function store(Request $request)
+    {
         //dd($request->all());
         $validatedData = $request->validate([
             'date' => 'required|date',
@@ -77,7 +79,7 @@ class ManualSalesController extends Controller
         ], [
             'date.required' => 'La fecha es obligatoria.',
             'date.date' => 'La fecha no tiene un formato válido.',
-            
+
             'receipt_type.required' => 'El tipo de comprobante es obligatorio.',
             'receipt_type.string' => 'El tipo de comprobante debe ser un texto.',
 
@@ -148,7 +150,7 @@ class ManualSalesController extends Controller
             // Validar que el total de cuotas coincida con el total de la venta
             $totalCuotas = array_sum(array_column($validatedData['cuotas'], 'monto'));
             $totalVenta = $validatedData['total'];
-            
+
             if (abs($totalCuotas - $totalVenta) > 0.01) {
                 return response()->json([
                     'success' => false,
@@ -166,111 +168,110 @@ class ManualSalesController extends Controller
             if ($customer) {
                 $customerId = $customer->id;
             } else {
-               try {
-    $numero = $validatedData['customer_dni'];
-    $token = env('FACTILIZA_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTI1NyIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.rgBUSGl2WvQXBHXO1eYZiSBZv_NwFZTVR4D115X4FLY');
-    
-    // Determinar la URL según el tipo de documento
-    if (strlen($numero) === 8) {
-        $url = "https://api.factiliza.com/v1/dni/info/{$numero}";
-    } elseif (strlen($numero) === 11) {
-        $url = "https://api.factiliza.com/v1/ruc/info/{$numero}";
-    } else {
-        return response()->json(['success' => false, 'message' => 'Número inválido'], 400);
-    }
+                try {
+                    $numero = $validatedData['customer_dni'];
+                    $token = env('FACTILIZA_TOKEN', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzOTI1NyIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6ImNvbnN1bHRvciJ9.rgBUSGl2WvQXBHXO1eYZiSBZv_NwFZTVR4D115X4FLY');
 
-    try {
-        // Realizar petición con HTTP Client de Laravel
-        $response = Http::withHeaders([
-            'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $token
-        ])
-        ->withoutVerifying() // Solo si es necesario para SSL
-        ->timeout(30)
-        ->get($url);
+                    // Determinar la URL según el tipo de documento
+                    if (strlen($numero) === 8) {
+                        $url = "https://api.factiliza.com/v1/dni/info/{$numero}";
+                    } elseif (strlen($numero) === 11) {
+                        $url = "https://api.factiliza.com/v1/ruc/info/{$numero}";
+                    } else {
+                        return response()->json(['success' => false, 'message' => 'Número inválido'], 400);
+                    }
 
-        // Verificar si la respuesta fue exitosa
-        if (!$response->successful()) {
-            return response()->json([
-                'success' => false, 
-                'message' => 'No se pudo obtener datos de la API',
-                'status' => $response->status()
-            ], 400);
-        }
+                    try {
+                        // Realizar petición con HTTP Client de Laravel
+                        $response = Http::withHeaders([
+                            'Accept' => 'application/json',
+                            'Authorization' => 'Bearer ' . $token
+                        ])
+                            ->withoutVerifying() // Solo si es necesario para SSL
+                            ->timeout(30)
+                            ->get($url);
 
-        $data = $response->json();
+                        // Verificar si la respuesta fue exitosa
+                        if (!$response->successful()) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'No se pudo obtener datos de la API',
+                                'status' => $response->status()
+                            ], 400);
+                        }
 
-        // Verificar que los datos sean válidos
-        if (!isset($data['success']) || !$data['success'] || !isset($data['data'])) {
-            return response()->json([
-                'success' => false, 
-                'message' => $data['message'] ?? 'No se encontraron datos válidos.'
-            ], 404);
-        }
+                        $data = $response->json();
 
-        $customerId = null;
+                        // Verificar que los datos sean válidos
+                        if (!isset($data['success']) || !$data['success'] || !isset($data['data'])) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => $data['message'] ?? 'No se encontraron datos válidos.'
+                            ], 404);
+                        }
 
-        // Procesar DNI (persona natural)
-        if (strlen($numero) === 8) {
-            $dniData = $data['data'];
-            $customer = Customer::create([
-                'name' => $dniData['nombre_completo'] ?? trim(
-                    ($dniData['nombres'] ?? '') . ' ' . 
-                    ($dniData['apellido_paterno'] ?? '') . ' ' . 
-                    ($dniData['apellido_materno'] ?? '')
-                ),
-                'dni' => $dniData['numero'] ?? $numero,
-                'phone' => null,
-                'direccion' => $dniData['direccion_completa'] ?? $dniData['direccion'] ?? '',
-                'departamento' => $dniData['departamento'] ?? '',
-                'provincia' => $dniData['provincia'] ?? '',
-                'distrito' => $dniData['distrito'] ?? '',
-                'estado' => '',
-                'condicion' => '',
-                'tipodocumento' => '1'
-            ]);
-            $customerId = $customer->id;
-        }
-        // Procesar RUC (empresa)
-        elseif (strlen($numero) === 11) {
-            $rucData = $data['data'];
-            $customer = Customer::create([
-                'name' => $rucData['nombre_o_razon_social'] ?? 
-                         $rucData['razon_social'] ?? 
-                         'Sin razón social',
-                'dni' => $rucData['numero'] ?? $rucData['ruc'] ?? $numero,
-                'phone' => null,
-                'direccion' => $rucData['direccion_completa'] ?? $rucData['direccion'] ?? '',
-                'departamento' => $rucData['departamento'] ?? '',
-                'provincia' => $rucData['provincia'] ?? '',
-                'distrito' => $rucData['distrito'] ?? '',
-                'estado' => $rucData['estado'] ?? '',
-                'condicion' => $rucData['condicion'] ?? '',
-                'tipodocumento' => '6'
-            ]);
-            $customerId = $customer->id;
-        }
+                        $customerId = null;
 
-        // Aquí continúa con el resto de tu lógica usando $customerId
+                        // Procesar DNI (persona natural)
+                        if (strlen($numero) === 8) {
+                            $dniData = $data['data'];
+                            $customer = Customer::create([
+                                'name' => $dniData['nombre_completo'] ?? trim(
+                                    ($dniData['nombres'] ?? '') . ' ' .
+                                        ($dniData['apellido_paterno'] ?? '') . ' ' .
+                                        ($dniData['apellido_materno'] ?? '')
+                                ),
+                                'dni' => $dniData['numero'] ?? $numero,
+                                'phone' => null,
+                                'direccion' => $dniData['direccion_completa'] ?? $dniData['direccion'] ?? '',
+                                'departamento' => $dniData['departamento'] ?? '',
+                                'provincia' => $dniData['provincia'] ?? '',
+                                'distrito' => $dniData['distrito'] ?? '',
+                                'estado' => '',
+                                'condicion' => '',
+                                'tipodocumento' => '1'
+                            ]);
+                            $customerId = $customer->id;
+                        }
+                        // Procesar RUC (empresa)
+                        elseif (strlen($numero) === 11) {
+                            $rucData = $data['data'];
+                            $customer = Customer::create([
+                                'name' => $rucData['nombre_o_razon_social'] ??
+                                    $rucData['razon_social'] ??
+                                    'Sin razón social',
+                                'dni' => $rucData['numero'] ?? $rucData['ruc'] ?? $numero,
+                                'phone' => null,
+                                'direccion' => $rucData['direccion_completa'] ?? $rucData['direccion'] ?? '',
+                                'departamento' => $rucData['departamento'] ?? '',
+                                'provincia' => $rucData['provincia'] ?? '',
+                                'distrito' => $rucData['distrito'] ?? '',
+                                'estado' => $rucData['estado'] ?? '',
+                                'condicion' => $rucData['condicion'] ?? '',
+                                'tipodocumento' => '6'
+                            ]);
+                            $customerId = $customer->id;
+                        }
 
-    } catch (\Illuminate\Http\Client\RequestException $e) {
-        return response()->json([
-            'success' => false, 
-            'message' => 'Error de conexión con la API: ' . $e->getMessage()
-        ], 500);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false, 
-            'message' => 'Error al procesar los datos: ' . $e->getMessage()
-        ], 500);
-    }
+                        // Aquí continúa con el resto de tu lógica usando $customerId
 
-} catch (\Exception $e) {
-    return response()->json([
-        'success' => false, 
-        'message' => 'Error general: ' . $e->getMessage()
-    ], 500);
-}
+                    } catch (\Illuminate\Http\Client\RequestException $e) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Error de conexión con la API: ' . $e->getMessage()
+                        ], 500);
+                    } catch (\Exception $e) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Error al procesar los datos: ' . $e->getMessage()
+                        ], 500);
+                    }
+                } catch (\Exception $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Error general: ' . $e->getMessage()
+                    ], 500);
+                }
             }
         }
 
@@ -320,6 +321,10 @@ class ManualSalesController extends Controller
 
             // Guardar cuotas si es venta a crédito
             if ($validatedData['payment_mode'] === 'credito' && !empty($validatedData['cuotas'])) {
+                // Eliminar cuotas existentes para este recibo
+                \App\Models\Cuota::where('id_receipt', $receipt->id)->delete();
+
+                // Insertar las nuevas cuotas
                 foreach ($validatedData['cuotas'] as $cuota) {
                     \App\Models\Cuota::create([
                         'numero_cuota' => 00 + $cuota['numero_cuota'],
@@ -331,7 +336,7 @@ class ManualSalesController extends Controller
                 }
             }
 
-           //dd($request->all());
+            //dd($request->all());
             // Si todo sale bien, confirmar la transacción
             DB::commit();
 
@@ -344,8 +349,8 @@ class ManualSalesController extends Controller
                 'message' => 'Error al guardar la venta: ' . $e->getMessage(),
             ], 500);
         }
-        
-    
+
+
         $fullExpense = Expense::with([
             'receipts.customers',
             'receipts.manualSales'
@@ -361,14 +366,14 @@ class ManualSalesController extends Controller
         }
 
         try {
-  
+
             $details = [];
             foreach ($fullExpense->receipts->manualSales as $manualSale) {
                 $mtoValorUnitario = $manualSale->unit_price; // Precio unitario sin IGV
                 $mtoPrecioUnitario = $manualSale->unit_price; // Igual, porque no hay IGV
                 $mtoBaseIgv = round($mtoValorUnitario * $manualSale->amount, 2); // Base para IGV (monto total del ítem)
                 $igv = 0.00; // IGV es 0 porque es exonerado
-            
+
                 $details[] = [
                     "codProducto" => $manualSale->id,           // Código del producto
                     "unidad" => "ZZ",                          // Unidad de medida
@@ -384,7 +389,7 @@ class ManualSalesController extends Controller
                     "mtoPrecioUnitario" => $mtoPrecioUnitario,  // Precio unitario (sin IGV)
                 ];
             }
-            
+
             // Suma los totales para los campos principales (solo exonerados)
             $mtoOperExoneradas = array_sum(array_column($details, 'mtoValorVenta')); // Total operaciones exoneradas
             $mtoIGV = 0; // IGV total (0 para exonerados)
@@ -392,31 +397,31 @@ class ManualSalesController extends Controller
             $valorVenta = $mtoOperExoneradas; // Total valor de venta (solo exonerado)
             $subTotal = $valorVenta + $totalImpuestos; // Subtotal (igual al valor de venta)
             $mtoImpVenta = $subTotal; // Importe total de la venta
-            
+
             // Convertir el monto total a letras
             $mtoImpVenta = round($mtoImpVenta, 2);
             $entero = floor($mtoImpVenta);
             $decimales = sprintf("%02d", round(($mtoImpVenta - $entero) * 100));
             $letras = strtoupper($this->numeroALetras($entero));
             $valorEnLetras = "SON $letras CON $decimales/100 SOLES";
-            
+
             // Configurar forma de pago y cuotas según el tipo de venta
             $formaPago = [
                 "moneda" => "PEN",
                 "tipo" => $fullExpense->receipts->payment_mode === 'credito' ? 'Credito' : 'Contado'
             ];
-            
+
             // Si es a crédito, agregar el monto total a la forma de pago
             if ($fullExpense->receipts->payment_mode === 'credito') {
                 $formaPago["monto"] = $mtoImpVenta;
             }
-            
+
             // ✅ Configurar cuotas si es venta a crédito
             $cuotas = [];
             if ($fullExpense->receipts->payment_mode === 'credito') {
                 // Obtener cuotas de la base de datos
                 $cuotasFromDB = \App\Models\Cuota::where('id_receipt', $fullExpense->receipts->id)->get();
-                
+
                 foreach ($cuotasFromDB as $cuota) {
                     $cuotas[] = [
                         "moneda" => "PEN",
@@ -425,7 +430,7 @@ class ManualSalesController extends Controller
                     ];
                 }
             }
-            
+
             $data = [
                 "ublVersion" => "2.1",
                 "tipoOperacion" => "0101",
@@ -433,8 +438,7 @@ class ManualSalesController extends Controller
                 "serie" => $fullExpense->receipts->serie,
                 "correlativo" => $fullExpense->receipts->number,
                 "fechaEmision" => $fullExpense->date,
-                "observacion" => $fullExpense->description,
-                "note" => [$fullExpense->description],
+
                 "formaPago" => $formaPago, // ✅ Forma de pago dinámica (Contado o Crédito)
                 "tipoMoneda" => "PEN",
                 "client" => [
@@ -460,7 +464,7 @@ class ManualSalesController extends Controller
                         "code" => "1000",
                         "value" => $valorEnLetras,
                     ],
-                     [
+                    [
                         "code" => "1002", // ✅ Leyenda para servicios exonerados
                         "value" => "SERVICIOS EXONERADOS DEL IGV"
                     ],
@@ -468,14 +472,18 @@ class ManualSalesController extends Controller
                         "code" => "2002", // ✅ Leyenda para servicios prestados en la Amazonía
                         "value" => "SERVICIOS PRESTADOS EN LA AMAZONÍA PARA SER CONSUMIDOS EN LA MISMA"
                     ],
-                   
+
                 ],
+                "observacion" => $fullExpense->description
+
             ];
-            
+
             // ✅ Agregar cuotas al array si es venta a crédito
             if ($fullExpense->receipts->payment_mode === 'credito' && !empty($cuotas)) {
                 $data["cuotas"] = $cuotas;
             }
+
+            //dd($data);
 
             $client = new Client();
 
@@ -507,29 +515,45 @@ class ManualSalesController extends Controller
 
             return response()->json([
                 'success' => true,
-                    'cdrResponse' => $response->readCdr(), // ✅ Cambiar aquí
+                'cdrResponse' => $response->readCdr(), // ✅ Cambiar aquí
 
-                
+
                 'message' => 'Venta registrada con éxito.',
                 'expense' => $expense,
                 'name' => $name,
             ]);
-
         } catch (\Throwable $e) {
 
+            // Loguea el error para auditoría
+            \Log::error('Error en envío a SUNAT ManualSalesController: ' . $e->getMessage(), [
+            'exception' => $e
+            ]);
+
+            // Mensaje personalizado si es error de SUNAT
+            $msg = $e->getMessage();
+            if (
+            strpos($msg, 'Error Fetching http headers') !== false ||
+            strpos($msg, 'Could not connect to host') !== false ||
+            strpos($msg, 'Bad Gateway') !== false ||
+            strpos($msg, 'bad gateway') !== false
+            ) {
+            $msg = 'SUNAT está en mantenimiento, vuelva a intentar más tarde.';
+            }
+
+            // Elimina el expense si ocurre error
             $expense = Expense::findOrFail($expense->id);
             $expense->delete();
-            return response()->json([
-                'success' => false,
-                'code' => $e->getCode(),
-                'message' => $e->getMessage(),
-            ], 500);
-            
-        }
 
+            return response()->json([
+            'success' => false,
+            'code' => $e->getCode(),
+            'message' => $msg,
+            ], 500);
+        }
     }
 
-    public function destroy($id){
+    public function destroy($id)
+    {
         $expense = Expense::findOrFail($id);
 
         $expense->delete();
@@ -548,16 +572,54 @@ class ManualSalesController extends Controller
         ]);
     }
 
-    public function numeroALetras($numero) {
+    public function numeroALetras($numero)
+    {
         $unidades = [
-            '', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
-            'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'
+            '',
+            'uno',
+            'dos',
+            'tres',
+            'cuatro',
+            'cinco',
+            'seis',
+            'siete',
+            'ocho',
+            'nueve',
+            'diez',
+            'once',
+            'doce',
+            'trece',
+            'catorce',
+            'quince',
+            'dieciséis',
+            'diecisiete',
+            'dieciocho',
+            'diecinueve',
+            'veinte'
         ];
         $decenas = [
-            '', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'
+            '',
+            '',
+            'veinte',
+            'treinta',
+            'cuarenta',
+            'cincuenta',
+            'sesenta',
+            'setenta',
+            'ochenta',
+            'noventa'
         ];
         $centenas = [
-            '', 'cien', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'
+            '',
+            'cien',
+            'doscientos',
+            'trescientos',
+            'cuatrocientos',
+            'quinientos',
+            'seiscientos',
+            'setecientos',
+            'ochocientos',
+            'novecientos'
         ];
 
         if ($numero == 0) return 'cero';
@@ -599,12 +661,14 @@ class ManualSalesController extends Controller
         return $letras;
     }
 
-    public function show($id){
+    public function show($id)
+    {
         $expense = Expense::with(['receipts.manualSales'])->findOrFail($id);
         return response()->json($expense);
     }
 
-    public function update(Request $request, $id){
+    public function update(Request $request, $id)
+    {
         $expense = Expense::find($id);
 
         $validatedData = $request->validate([
@@ -714,15 +778,15 @@ class ManualSalesController extends Controller
         // Filtro por tipo de comprobante
         if ($receiptType) {
             if (in_array($receiptType, ['Factura', 'Boleta', 'Sin recibo'])) {
-                $query->whereHas('receipts', function($q) use ($receiptType) {
+                $query->whereHas('receipts', function ($q) use ($receiptType) {
                     $q->where('receipt_type', $receiptType);
                 });
             } elseif ($receiptType === 'Boleta de credito') {
-                $query->whereHas('receipts.creditNote', function($q) {
+                $query->whereHas('receipts.creditNote', function ($q) {
                     $q->where('serie', 'BC01');
                 });
             } elseif ($receiptType === 'Factura de credito') {
-                $query->whereHas('receipts.creditNote', function($q) {
+                $query->whereHas('receipts.creditNote', function ($q) {
                     $q->where('serie', 'FC01');
                 });
             }
@@ -730,13 +794,29 @@ class ManualSalesController extends Controller
 
         // Meses y días de la semana en español
         $meses = [
-            'enero' => '01', 'febrero' => '02', 'marzo' => '03', 'abril' => '04',
-            'mayo' => '05', 'junio' => '06', 'julio' => '07', 'agosto' => '08',
-            'septiembre' => '09', 'octubre' => '10', 'noviembre' => '11', 'diciembre' => '12'
+            'enero' => '01',
+            'febrero' => '02',
+            'marzo' => '03',
+            'abril' => '04',
+            'mayo' => '05',
+            'junio' => '06',
+            'julio' => '07',
+            'agosto' => '08',
+            'septiembre' => '09',
+            'octubre' => '10',
+            'noviembre' => '11',
+            'diciembre' => '12'
         ];
         $dias = [
-            'domingo' => 0, 'lunes' => 1, 'martes' => 2, 'miércoles' => 3, 'miercoles' => 3,
-            'jueves' => 4, 'viernes' => 5, 'sábado' => 6, 'sabado' => 6
+            'domingo' => 0,
+            'lunes' => 1,
+            'martes' => 2,
+            'miércoles' => 3,
+            'miercoles' => 3,
+            'jueves' => 4,
+            'viernes' => 5,
+            'sábado' => 6,
+            'sabado' => 6
         ];
         $searchMes = null;
         $searchDia = null;
@@ -760,17 +840,17 @@ class ManualSalesController extends Controller
             }
             // Si es búsqueda por serie-correlativo
             else if ($searchSerie && $searchCorrelativo) {
-                $query->where(function($q) use ($searchSerie, $searchCorrelativo) {
+                $query->where(function ($q) use ($searchSerie, $searchCorrelativo) {
                     // Buscar en recibos normales (receipts)
-                    $q->whereHas('receipts', function($q2) use ($searchSerie, $searchCorrelativo) {
+                    $q->whereHas('receipts', function ($q2) use ($searchSerie, $searchCorrelativo) {
                         $q2->where('serie', $searchSerie)
-                           ->where('number', $searchCorrelativo);
+                            ->where('number', $searchCorrelativo);
                     })
-                    // También buscar en notas de crédito
-                    ->orWhereHas('receipts.creditNote', function($q3) use ($searchSerie, $searchCorrelativo) {
-                        $q3->where('serie', $searchSerie)
-                           ->where('correlativo', $searchCorrelativo);
-                    });
+                        // También buscar en notas de crédito
+                        ->orWhereHas('receipts.creditNote', function ($q3) use ($searchSerie, $searchCorrelativo) {
+                            $q3->where('serie', $searchSerie)
+                                ->where('correlativo', $searchCorrelativo);
+                        });
                 });
             } else {
                 foreach ($meses as $nombre => $numero) {
@@ -791,7 +871,7 @@ class ManualSalesController extends Controller
                     }
                 }
 
-                $query->where(function($q) use ($search, $searchMes, $searchDia, $searchDiaSemana) {
+                $query->where(function ($q) use ($search, $searchMes, $searchDia, $searchDiaSemana) {
                     if ($searchMes) {
                         $q->whereRaw("MONTH(date) = ?", [$searchMes]);
                     }
@@ -802,31 +882,31 @@ class ManualSalesController extends Controller
                         $q->orWhereRaw("WEEKDAY(date) = ?", [$searchDiaSemana == 0 ? 6 : $searchDiaSemana - 1]);
                     }
                     $q->orWhere('description', 'like', "%$search%")
-                      ->orWhere('date', 'like', "%$search%")
-                      ->orWhereHas('receipts', function($q2) use ($search) {
-                          $q2->where('receipt_type', 'like', "%$search%")
-                             ->orWhere('number', 'like', "%$search%")
-                             ->orWhere('serie', 'like', "%$search%")
-                             ->orWhere('payment_type', 'like', "%$search%")
-                             ->orWhere('subtotal', 'like', "%$search%")
-                             ->orWhere('igv', 'like', "%$search%")
-                             ->orWhere('total', 'like', "%$search%")
-                             // Buscar por serie-correlativo concatenado en receipts
-                             ->orWhereRaw("CONCAT(COALESCE(serie, ''), '-', COALESCE(number, '')) LIKE ?", ["%$search%"])
-                             ->orWhereHas('customers', function($q3) use ($search) {
-                                 $q3->where('name', 'like', "%$search%")
-                                    ->orWhere('dni', 'like', "%$search%");
-                             })
-                             ->orWhereHas('manualSales', function($q4) use ($search) {
-                                 $q4->where('detail', 'like', "%$search%");
-                             });
-                      })
-                      // Buscar por creditNote serie-correlativo
-                      ->orWhereHas('receipts.creditNote', function($q5) use ($search) {
-                          $q5->where('serie', 'like', "%$search%")
-                             ->orWhere('correlativo', 'like', "%$search%")
-                             ->orWhereRaw("CONCAT(serie, '-', correlativo) LIKE ?", ["%$search%"]);
-                      });
+                        ->orWhere('date', 'like', "%$search%")
+                        ->orWhereHas('receipts', function ($q2) use ($search) {
+                            $q2->where('receipt_type', 'like', "%$search%")
+                                ->orWhere('number', 'like', "%$search%")
+                                ->orWhere('serie', 'like', "%$search%")
+                                ->orWhere('payment_type', 'like', "%$search%")
+                                ->orWhere('subtotal', 'like', "%$search%")
+                                ->orWhere('igv', 'like', "%$search%")
+                                ->orWhere('total', 'like', "%$search%")
+                                // Buscar por serie-correlativo concatenado en receipts
+                                ->orWhereRaw("CONCAT(COALESCE(serie, ''), '-', COALESCE(number, '')) LIKE ?", ["%$search%"])
+                                ->orWhereHas('customers', function ($q3) use ($search) {
+                                    $q3->where('name', 'like', "%$search%")
+                                        ->orWhere('dni', 'like', "%$search%");
+                                })
+                                ->orWhereHas('manualSales', function ($q4) use ($search) {
+                                    $q4->where('detail', 'like', "%$search%");
+                                });
+                        })
+                        // Buscar por creditNote serie-correlativo
+                        ->orWhereHas('receipts.creditNote', function ($q5) use ($search) {
+                            $q5->where('serie', 'like', "%$search%")
+                                ->orWhere('correlativo', 'like', "%$search%")
+                                ->orWhereRaw("CONCAT(serie, '-', correlativo) LIKE ?", ["%$search%"]);
+                        });
                 });
             }
         }
@@ -860,82 +940,79 @@ class ManualSalesController extends Controller
         }
 
         return response()->json(['next_number' => $nextNumber]);
-        
-
-
     }
-    
+
     public function consultarCorrelativo(Request $request)
     {
         $serie = $request->serie;
-    
+
         // Buscar el último número usado para la serie dada (FC01 o BC01)
         $creditNote = CreditNote::where('serie', $serie)
             ->whereIn('serie', ['FC01', 'BC01'])
             ->orderByDesc('correlativo')
             ->first();
-    
+
         if ($creditNote && is_numeric($creditNote->correlativo)) {
             $lastNumber = (int) $creditNote->correlativo;
             $nextNumber = $lastNumber + 1;
         } else {
             $nextNumber = 1;
         }
-    
+
         return response()->json(['next_number' => $nextNumber]);
     }
-    
+
     // ...existing code...
 
     public function anularRecibo(Request $request)
     {
-                //dd($request->all());
-                $expenseId = $request->input('id');
-                $serieFromForm = $request->input('serie');
-                $correlativoFromForm = $request->input('correlativo');
+        //dd($request->all());
+        $expenseId = $request->input('id');
+        $serieFromForm = $request->input('serie');
+        $correlativoFromForm = $request->input('correlativo');
 
 
-                $fullExpense = Expense::with(['receipts.customers', 'receipts.manualSales','receipts.creditNote'])
-                    ->findOrFail($expenseId);
-              
-                
-                $serieAfectada = $fullExpense->receipts->serie ?? '';
-                $numeroAfectado = $fullExpense->receipts->number ?? '';
-                $numDocAfectado = $serieAfectada . '-' . $numeroAfectado;
+        $fullExpense = Expense::with(['receipts.customers', 'receipts.manualSales', 'receipts.creditNote'])
+            ->findOrFail($expenseId);
 
-                            
-                // Verifica si el recibo ya tiene una nota de crédito
-                if ($fullExpense->receipts->creditNote) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'El recibo ya tiene una nota de crédito asociada.',
-                    ], 400);
-                }
 
-                // Verifica si el recibo es de tipo "Sin recibo"
-                if ($fullExpense->receipts->receipt_type === 'Sin recibo') {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se puede anular un recibo de tipo "Sin recibo".',
-                    ], 400);
-                }
+        $serieAfectada = $fullExpense->receipts->serie ?? '';
+        $numeroAfectado = $fullExpense->receipts->number ?? '';
+        $numDocAfectado = $serieAfectada . '-' . $numeroAfectado;
 
-                $serie = $serieFromForm;
-                $correlativo = (int)$correlativoFromForm;
 
-                $existingCreditNote = CreditNote::where('serie', $serie)
-                    ->where('correlativo', $correlativo)
-                    ->first();
+        // Verifica si el recibo ya tiene una nota de crédito
+        if ($fullExpense->receipts->creditNote) {
+            return response()->json([
+                'success' => false,
+                'message' => 'El recibo ya tiene una nota de crédito asociada.',
+            ], 400);
+        }
 
-                if ($existingCreditNote) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "El correlativo {$correlativo} ya está en uso para la serie {$serie}.",
-                    ], 400);
-                }
+        // Verifica si el recibo es de tipo "Sin recibo"
+        if ($fullExpense->receipts->receipt_type === 'Sin recibo') {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede anular un recibo de tipo "Sin recibo".',
+            ], 400);
+        }
 
-                
-              
+        $serie = $serieFromForm;
+        $correlativo = (int)$correlativoFromForm;
+
+        $existingCreditNote = CreditNote::where('serie', $serie)
+            ->where('correlativo', $correlativo)
+            ->first();
+
+        if ($existingCreditNote) {
+            return response()->json([
+                'success' => false,
+                'message' => "El correlativo {$correlativo} ya está en uso para la serie {$serie}.",
+            ], 400);
+        }
+
+
+
         DB::beginTransaction();
         try {
             $details = [];
@@ -1091,135 +1168,294 @@ class ManualSalesController extends Controller
                 'message' => 'Nota de crédito registrada con éxito.',
                 'name' => $name,
             ]);
-
         } catch (\Throwable $e) {
             DB::rollBack();
+
+            // Loguea el error para auditoría
+            \Log::error('Error en envío a SUNAT ManualSalesController: ' . $e->getMessage(), [
+                'exception' => $e
+            ]);
+
+            // Mensaje personalizado si es error de SUNAT
+            $msg = $e->getMessage();
+            if (strpos($msg, 'Error Fetching http headers') !== false || strpos($msg, 'Could not connect to host') !== false) {
+                $msg = 'SUNAT está en mantenimiento, vuelva a intentar más tarde.';
+            }
+
             return response()->json([
                 'success' => false,
                 'code' => $e->getCode(),
-                'message' => $e->getMessage(),
+                'message' => $msg,
             ], 500);
         }
     }
 
 
-        public function exportPdf(Request $request)
-        {
-            $search = $request->get('search', '');
-            $fechaInicio = $request->get('fecha_inicio');
-            $fechaFin = $request->get('fecha_fin');
-    
-            $query = Expense::where('expense_type', 'Venta manual')
-                ->with([
-                    'receipts.customers',
-                    'receipts.manualSales',
-                    'receipts.creditNote',
-                ]);
-    
-            // Aplicar filtros de búsqueda igual que en content()
-            if (!empty($search)) {
-                $searchLower = \Illuminate\Support\Str::lower($search);
-                
-                if ($searchLower === 'anulado') {
-                    $query->whereHas('receipts.creditNote');
-                } else {
-                    $query->where(function($q) use ($search) {
-                        $q->where('description', 'like', "%$search%")
-                          ->orWhere('date', 'like', "%$search%")
-                          ->orWhereHas('receipts', function($q2) use ($search) {
-                              $q2->where('receipt_type', 'like', "%$search%")
-                                 ->orWhere('number', 'like', "%$search%")
-                                 ->orWhere('serie', 'like', "%$search%")
-                                 ->orWhere('payment_type', 'like', "%$search%")
-                                 ->orWhereHas('customers', function($q3) use ($search) {
-                                     $q3->where('name', 'like', "%$search%");
-                                 })
-                                 ->orWhereHas('manualSales', function($q4) use ($search) {
-                                     $q4->where('detail', 'like', "%$search%");
-                                 });
-                          });
-                    });
-                }
+    public function exportPdf(Request $request)
+    {
+        $search = $request->get('search', '');
+        $fechaInicio = $request->get('fecha_inicio');
+        $fechaFin = $request->get('fecha_fin');
+
+        $query = Expense::where('expense_type', 'Venta manual')
+            ->with([
+                'receipts.customers',
+                'receipts.manualSales',
+                'receipts.creditNote',
+            ]);
+
+        // Aplicar filtros de búsqueda igual que en content()
+        if (!empty($search)) {
+            $searchLower = \Illuminate\Support\Str::lower($search);
+
+            if ($searchLower === 'anulado') {
+                $query->whereHas('receipts.creditNote');
+            } else {
+                $query->where(function ($q) use ($search) {
+                    $q->where('description', 'like', "%$search%")
+                        ->orWhere('date', 'like', "%$search%")
+                        ->orWhereHas('receipts', function ($q2) use ($search) {
+                            $q2->where('receipt_type', 'like', "%$search%")
+                                ->orWhere('number', 'like', "%$search%")
+                                ->orWhere('serie', 'like', "%$search%")
+                                ->orWhere('payment_type', 'like', "%$search%")
+                                ->orWhereHas('customers', function ($q3) use ($search) {
+                                    $q3->where('name', 'like', "%$search%");
+                                })
+                                ->orWhereHas('manualSales', function ($q4) use ($search) {
+                                    $q4->where('detail', 'like', "%$search%");
+                                });
+                        });
+                });
             }
-    
-            if (!empty($fechaInicio)) {
-                $query->where('date', '>=', $fechaInicio);
-            }
-    
-            if (!empty($fechaFin)) {
-                $query->where('date', '<=', $fechaFin);
-            }
-    
-            $manualSales = $query->orderBy('id', 'desc')->get();
-    
-            $pdf = Pdf::loadView('ManualSales.pdf', compact('manualSales', 'search', 'fechaInicio', 'fechaFin'));
-            $pdf->setPaper('A4', 'landscape');
-            
-            return $pdf->download('ventas_electronicas_' . date('Y-m-d_H-i-s') . '.pdf');
         }
-    
-        /**
-         * Exportar ventas manuales a Excel
-         */
-        public function exportExcel(Request $request)
-        {
-            $search = $request->get('search', '');
-            $fechaInicio = $request->get('fecha_inicio');
-            $fechaFin = $request->get('fecha_fin');
 
-            $query = Expense::where('expense_type', 'Venta manual')
-                ->with([
-                    'receipts.customers',
-                    'receipts.manualSales',
-                    'receipts.creditNote',
-                ]);
+        if (!empty($fechaInicio)) {
+            $query->where('date', '>=', $fechaInicio);
+        }
 
-            // Aplicar filtros igual que en exportPdf
-            if (!empty($search)) {
-                $searchLower = \Illuminate\Support\Str::lower($search);
-                
-                if ($searchLower === 'anulado') {
-                    $query->whereHas('receipts.creditNote');
-                } else {
-                    $query->where(function($q) use ($search) {
-                        $q->where('description', 'like', "%$search%")
-                          ->orWhere('date', 'like', "%$search%")
-                          ->orWhereHas('receipts', function($q2) use ($search) {
-                              $q2->where('receipt_type', 'like', "%$search%")
-                                 ->orWhere('number', 'like', "%$search%")
-                                 ->orWhere('serie', 'like', "%$search%")
-                                 ->orWhere('payment_type', 'like', "%$search%")
-                                 ->orWhereHas('customers', function($q3) use ($search) {
-                                     $q3->where('name', 'like', "%$search%");
-                                 })
-                                 ->orWhereHas('manualSales', function($q4) use ($search) {
-                                     $q4->where('detail', 'like', "%$search%");
-                                 });
-                          });
-                    });
-                }
+        if (!empty($fechaFin)) {
+            $query->where('date', '<=', $fechaFin);
+        }
+
+        $manualSales = $query->orderBy('id', 'desc')->get();
+
+        $pdf = Pdf::loadView('ManualSales.pdf', compact('manualSales', 'search', 'fechaInicio', 'fechaFin'));
+        $pdf->setPaper('A4', 'landscape');
+
+        return $pdf->download('ventas_electronicas_' . date('Y-m-d_H-i-s') . '.pdf');
+    }
+
+    /**
+     * Exportar ventas manuales a Excel
+     */
+    public function exportExcel(Request $request)
+    {
+        $search = $request->get('search', '');
+        $fechaInicio = $request->get('fecha_inicio');
+        $fechaFin = $request->get('fecha_fin');
+
+        $query = Expense::where('expense_type', 'Venta manual')
+            ->with([
+                'receipts.customers',
+                'receipts.manualSales',
+                'receipts.creditNote',
+            ]);
+
+        // Aplicar filtros igual que en exportPdf
+        if (!empty($search)) {
+            $searchLower = \Illuminate\Support\Str::lower($search);
+
+            if ($searchLower === 'anulado') {
+                $query->whereHas('receipts.creditNote');
+            } else {
+                $query->where(function ($q) use ($search) {
+                    $q->where('description', 'like', "%$search%")
+                        ->orWhere('date', 'like', "%$search%")
+                        ->orWhereHas('receipts', function ($q2) use ($search) {
+                            $q2->where('receipt_type', 'like', "%$search%")
+                                ->orWhere('number', 'like', "%$search%")
+                                ->orWhere('serie', 'like', "%$search%")
+                                ->orWhere('payment_type', 'like', "%$search%")
+                                ->orWhereHas('customers', function ($q3) use ($search) {
+                                    $q3->where('name', 'like', "%$search%");
+                                })
+                                ->orWhereHas('manualSales', function ($q4) use ($search) {
+                                    $q4->where('detail', 'like', "%$search%");
+                                });
+                        });
+                });
+            }
+        }
+
+        if (!empty($fechaInicio)) {
+            $query->where('date', '>=', $fechaInicio);
+        }
+
+        if (!empty($fechaFin)) {
+            $query->where('date', '<=', $fechaFin);
+        }
+
+        $manualSales = $query->orderBy('id', 'desc')->get();
+
+        // Preparar datos para Excel
+        $data = [];
+        $data[] = ['Fecha', 'Tipo de Recibo', 'Serie-Número', 'Cliente', 'DNI/RUC', 'Descripción', 'Método de Pago', 'Subtotal', 'IGV', 'Total', 'Estado', 'Productos'];
+
+        foreach ($manualSales as $sale) {
+            $products = $sale->receipts->manualSales->map(function ($item) {
+                return $item->detail . ' (Cant: ' . $item->amount . ', P.Unit: S/' . number_format($item->unit_price, 2) . ')';
+            })->implode('; ');
+
+            $data[] = [
+                $sale->date ?? '',
+                $sale->receipts->receipt_type ?? 'N/A',
+                ($sale->receipts->serie ?? '') . '-' . ($sale->receipts->number ?? ''),
+                $sale->receipts->customers->name ?? 'Sin cliente',
+                $sale->receipts->customers->dni ?? 'N/A',
+                $sale->description ?? 'N/A',
+                $sale->receipts->payment_type ?? 'N/A',
+                'S/ ' . number_format($sale->receipts->subtotal ?? 0, 2),
+                'S/ ' . number_format($sale->receipts->igv ?? 0, 2),
+                'S/ ' . number_format($sale->receipts->total ?? 0, 2),
+                $sale->receipts->creditNote ? 'Anulado' : 'Activo',
+                $products
+            ];
+        }
+
+        // Crear el archivo Excel directamente
+        $fileName = 'ventas_electronicas_' . date('Y-m-d_H-i-s') . '.xlsx';
+
+        return response()->streamDownload(function () use ($data) {
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+
+            // Agregar datos
+            $sheet->fromArray($data, null, 'A1');
+
+            // Aplicar estilos a la cabecera
+            $headerStyle = [
+                'font' => [
+                    'bold' => true,
+                    'size' => 12,
+                    'color' => ['argb' => 'FFFFFFFF'],
+                ],
+                'fill' => [
+                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                    'startColor' => ['argb' => 'FF0d6efd'],
+                ],
+                'alignment' => [
+                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                ],
+            ];
+            $sheet->getStyle('A1:L1')->applyFromArray($headerStyle);
+
+            // Ajustar ancho de columnas
+            foreach (range('A', 'L') as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
             }
 
-            if (!empty($fechaInicio)) {
-                $query->where('date', '>=', $fechaInicio);
+            // Aplicar bordes a toda la tabla
+            $styleArray = [
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    ],
+                ],
+            ];
+            $sheet->getStyle('A1:L' . count($data))->applyFromArray($styleArray);
+
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
+     * Exportar ventas manuales a CSV
+     */
+    public function exportCsv(Request $request)
+    {
+        $search = $request->get('search', '');
+        $fechaInicio = $request->get('fecha_inicio');
+        $fechaFin = $request->get('fecha_fin');
+
+        $query = Expense::where('expense_type', 'Venta manual')
+            ->with([
+                'receipts.customers',
+                'receipts.manualSales',
+                'receipts.creditNote',
+            ]);
+
+        // Aplicar filtros igual que en exportPdf
+        if (!empty($search)) {
+            $searchLower = \Illuminate\Support\Str::lower($search);
+
+            if ($searchLower === 'anulado') {
+                $query->whereHas('receipts.creditNote');
+            } else {
+                $query->where(function ($q) use ($search) {
+                    $q->where('description', 'like', "%$search%")
+                        ->orWhere('date', 'like', "%$search%")
+                        ->orWhereHas('receipts', function ($q2) use ($search) {
+                            $q2->where('receipt_type', 'like', "%$search%")
+                                ->orWhere('number', 'like', "%$search%")
+                                ->orWhere('serie', 'like', "%$search%")
+                                ->orWhere('payment_type', 'like', "%$search%")
+                                ->orWhereHas('customers', function ($q3) use ($search) {
+                                    $q3->where('name', 'like', "%$search%");
+                                })
+                                ->orWhereHas('manualSales', function ($q4) use ($search) {
+                                    $q4->where('detail', 'like', "%$search%");
+                                });
+                        });
+                });
             }
+        }
 
-            if (!empty($fechaFin)) {
-                $query->where('date', '<=', $fechaFin);
-            }
+        if (!empty($fechaInicio)) {
+            $query->where('date', '>=', $fechaInicio);
+        }
 
-            $manualSales = $query->orderBy('id', 'desc')->get();
+        if (!empty($fechaFin)) {
+            $query->where('date', '<=', $fechaFin);
+        }
 
-            // Preparar datos para Excel
-            $data = [];
-            $data[] = ['Fecha', 'Tipo de Recibo', 'Serie-Número', 'Cliente', 'DNI/RUC', 'Descripción', 'Método de Pago', 'Subtotal', 'IGV', 'Total', 'Estado', 'Productos'];
+        $manualSales = $query->orderBy('id', 'desc')->get();
 
+        // Crear el archivo CSV directamente
+        $fileName = 'ventas_electronicas_' . date('Y-m-d_H-i-s') . '.csv';
+
+        return response()->streamDownload(function () use ($manualSales) {
+            $file = fopen('php://output', 'w');
+
+            // BOM para UTF-8 (para caracteres especiales)
+            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+            // Cabeceras
+            fputcsv($file, [
+                'Fecha',
+                'Tipo de Recibo',
+                'Serie-Número',
+                'Cliente',
+                'DNI/RUC',
+                'Descripción',
+                'Método de Pago',
+                'Subtotal',
+                'IGV',
+                'Total',
+                'Estado',
+                'Productos'
+            ]);
+
+            // Datos
             foreach ($manualSales as $sale) {
-                $products = $sale->receipts->manualSales->map(function($item) {
+                $products = $sale->receipts->manualSales->map(function ($item) {
                     return $item->detail . ' (Cant: ' . $item->amount . ', P.Unit: S/' . number_format($item->unit_price, 2) . ')';
                 })->implode('; ');
 
-                $data[] = [
+                fputcsv($file, [
                     $sale->date ?? '',
                     $sale->receipts->receipt_type ?? 'N/A',
                     ($sale->receipts->serie ?? '') . '-' . ($sale->receipts->number ?? ''),
@@ -1232,205 +1468,56 @@ class ManualSalesController extends Controller
                     'S/ ' . number_format($sale->receipts->total ?? 0, 2),
                     $sale->receipts->creditNote ? 'Anulado' : 'Activo',
                     $products
-                ];
-            }
-
-            // Crear el archivo Excel directamente
-            $fileName = 'ventas_electronicas_' . date('Y-m-d_H-i-s') . '.xlsx';
-            
-            return response()->streamDownload(function() use ($data) {
-                $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-                $sheet = $spreadsheet->getActiveSheet();
-                
-                // Agregar datos
-                $sheet->fromArray($data, null, 'A1');
-                
-                // Aplicar estilos a la cabecera
-                $headerStyle = [
-                    'font' => [
-                        'bold' => true,
-                        'size' => 12,
-                        'color' => ['argb' => 'FFFFFFFF'],
-                    ],
-                    'fill' => [
-                        'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                        'startColor' => ['argb' => 'FF0d6efd'],
-                    ],
-                    'alignment' => [
-                        'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                    ],
-                ];
-                $sheet->getStyle('A1:L1')->applyFromArray($headerStyle);
-                
-                // Ajustar ancho de columnas
-                foreach (range('A', 'L') as $col) {
-                    $sheet->getColumnDimension($col)->setAutoSize(true);
-                }
-                
-                // Aplicar bordes a toda la tabla
-                $styleArray = [
-                    'borders' => [
-                        'allBorders' => [
-                            'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                        ],
-                    ],
-                ];
-                $sheet->getStyle('A1:L' . count($data))->applyFromArray($styleArray);
-                
-                $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-                $writer->save('php://output');
-            }, $fileName, [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ]);
-        }
-
-        /**
-         * Exportar ventas manuales a CSV
-         */
-        public function exportCsv(Request $request)
-        {
-            $search = $request->get('search', '');
-            $fechaInicio = $request->get('fecha_inicio');
-            $fechaFin = $request->get('fecha_fin');
-
-            $query = Expense::where('expense_type', 'Venta manual')
-                ->with([
-                    'receipts.customers',
-                    'receipts.manualSales',
-                    'receipts.creditNote',
                 ]);
-
-            // Aplicar filtros igual que en exportPdf
-            if (!empty($search)) {
-                $searchLower = \Illuminate\Support\Str::lower($search);
-                
-                if ($searchLower === 'anulado') {
-                    $query->whereHas('receipts.creditNote');
-                } else {
-                    $query->where(function($q) use ($search) {
-                        $q->where('description', 'like', "%$search%")
-                          ->orWhere('date', 'like', "%$search%")
-                          ->orWhereHas('receipts', function($q2) use ($search) {
-                              $q2->where('receipt_type', 'like', "%$search%")
-                                 ->orWhere('number', 'like', "%$search%")
-                                 ->orWhere('serie', 'like', "%$search%")
-                                 ->orWhere('payment_type', 'like', "%$search%")
-                                 ->orWhereHas('customers', function($q3) use ($search) {
-                                     $q3->where('name', 'like', "%$search%");
-                                 })
-                                 ->orWhereHas('manualSales', function($q4) use ($search) {
-                                     $q4->where('detail', 'like', "%$search%");
-                                 });
-                          });
-                    });
-                }
             }
 
-            if (!empty($fechaInicio)) {
-                $query->where('date', '>=', $fechaInicio);
-            }
+            fclose($file);
+        }, $fileName, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+        ]);
+    }
 
-            if (!empty($fechaFin)) {
-                $query->where('date', '<=', $fechaFin);
-            }
+    /**
+     * Generar PDF de un recibo individual
+     */
+    public function generateReceiptPdf($id)
+    {
+        try {
+            $expense = Expense::with([
+                'receipts.customers',
+                'receipts.manualSales',
+                'receipts.creditNote',
+            ])->findOrFail($id);
 
-            $manualSales = $query->orderBy('id', 'desc')->get();
+            // Datos para la vista PDF
+            $data = [
+                'expense' => $expense,
+                'receipt' => $expense->receipts,
+                'customer' => $expense->receipts->customers,
+                'products' => $expense->receipts->manualSales,
+                'company' => [
+                    'name' => config('app.name', 'Mi Empresa'),
+                    'ruc' => env('COMPANY_RUC', '20123456789'),
+                    'address' => env('COMPANY_ADDRESS', 'Dirección de la empresa'),
+                    'phone' => env('COMPANY_PHONE', '(01) 123-4567'),
+                    'email' => env('COMPANY_EMAIL', 'contacto@empresa.com')
+                ]
+            ];
 
-            // Crear el archivo CSV directamente
-            $fileName = 'ventas_electronicas_' . date('Y-m-d_H-i-s') . '.csv';
-            
-            return response()->streamDownload(function() use ($manualSales) {
-                $file = fopen('php://output', 'w');
-                
-                // BOM para UTF-8 (para caracteres especiales)
-                fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
-                
-                // Cabeceras
-                fputcsv($file, [
-                    'Fecha', 
-                    'Tipo de Recibo', 
-                    'Serie-Número', 
-                    'Cliente', 
-                    'DNI/RUC', 
-                    'Descripción', 
-                    'Método de Pago', 
-                    'Subtotal', 
-                    'IGV', 
-                    'Total', 
-                    'Estado', 
-                    'Productos'
-                ]);
-                
-                // Datos
-                foreach ($manualSales as $sale) {
-                    $products = $sale->receipts->manualSales->map(function($item) {
-                        return $item->detail . ' (Cant: ' . $item->amount . ', P.Unit: S/' . number_format($item->unit_price, 2) . ')';
-                    })->implode('; ');
+            $pdf = Pdf::loadView('ManualSales.receipt-pdf', $data);
+            $pdf->setPaper('A4', 'portrait');
 
-                    fputcsv($file, [
-                        $sale->date ?? '',
-                        $sale->receipts->receipt_type ?? 'N/A',
-                        ($sale->receipts->serie ?? '') . '-' . ($sale->receipts->number ?? ''),
-                        $sale->receipts->customers->name ?? 'Sin cliente',
-                        $sale->receipts->customers->dni ?? 'N/A',
-                        $sale->description ?? 'N/A',
-                        $sale->receipts->payment_type ?? 'N/A',
-                        'S/ ' . number_format($sale->receipts->subtotal ?? 0, 2),
-                        'S/ ' . number_format($sale->receipts->igv ?? 0, 2),
-                        'S/ ' . number_format($sale->receipts->total ?? 0, 2),
-                        $sale->receipts->creditNote ? 'Anulado' : 'Activo',
-                        $products
-                    ]);
-                }
-                
-                fclose($file);
-            }, $fileName, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
-            ]);
+            $fileName = 'recibo_' . ($expense->receipts->serie ?? 'SIN') . '-' . ($expense->receipts->number ?? 'SERIE') . '_' . date('Y-m-d') . '.pdf';
+
+            return $pdf->download($fileName);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al generar el PDF: ' . $e->getMessage()
+            ], 500);
         }
-
-        /**
-         * Generar PDF de un recibo individual
-         */
-        public function generateReceiptPdf($id)
-        {
-            try {
-                $expense = Expense::with([
-                    'receipts.customers',
-                    'receipts.manualSales',
-                    'receipts.creditNote',
-                ])->findOrFail($id);
-
-                // Datos para la vista PDF
-                $data = [
-                    'expense' => $expense,
-                    'receipt' => $expense->receipts,
-                    'customer' => $expense->receipts->customers,
-                    'products' => $expense->receipts->manualSales,
-                    'company' => [
-                        'name' => config('app.name', 'Mi Empresa'),
-                        'ruc' => env('COMPANY_RUC', '20123456789'),
-                        'address' => env('COMPANY_ADDRESS', 'Dirección de la empresa'),
-                        'phone' => env('COMPANY_PHONE', '(01) 123-4567'),
-                        'email' => env('COMPANY_EMAIL', 'contacto@empresa.com')
-                    ]
-                ];
-
-                $pdf = Pdf::loadView('ManualSales.receipt-pdf', $data);
-                $pdf->setPaper('A4', 'portrait');
-
-                $fileName = 'recibo_' . ($expense->receipts->serie ?? 'SIN') . '-' . ($expense->receipts->number ?? 'SERIE') . '_' . date('Y-m-d') . '.pdf';
-
-                return $pdf->download($fileName);
-
-            } catch (\Exception $e) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al generar el PDF: ' . $e->getMessage()
-                ], 500);
-            }
-        }
+    }
 
     /**
      * Actualizar el estado de una cuota
@@ -1446,10 +1533,10 @@ class ManualSalesController extends Controller
             ]);
 
             $cuota = \App\Models\Cuota::findOrFail($validatedData['cuota_id']);
-            
+
             // Actualizar el estado
             $cuota->estado = $validatedData['estado'];
-            
+
             // Si se marca como pagado, asignar fecha de pago (si no se proporciona, usar fecha actual)
             if ($validatedData['estado'] === 'pagado') {
                 $cuota->fecha_pago = $validatedData['fecha_pago'] ?? now()->format('Y-m-d');
@@ -1457,7 +1544,7 @@ class ManualSalesController extends Controller
                 // Si se marca como pendiente, quitar la fecha de pago
                 $cuota->fecha_pago = null;
             }
-            
+
             $cuota->save();
 
             // Registrar la acción en el log
@@ -1477,20 +1564,17 @@ class ManualSalesController extends Controller
                     'fecha_pago' => $cuota->fecha_pago
                 ]
             ]);
-
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Datos de validación incorrectos',
                 'errors' => $e->errors()
             ], 422);
-
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'La cuota especificada no existe'
             ], 404);
-
         } catch (\Exception $e) {
             Log::error('Error al actualizar cuota', [
                 'error' => $e->getMessage(),
@@ -1518,10 +1602,10 @@ class ManualSalesController extends Controller
             ]);
 
             $cuota = \App\Models\Cuota::findOrFail($validatedData['cuota_id']);
-            
+
             // Actualizar el estado
             $cuota->estado = $validatedData['estado'];
-            
+
             // Si se marca como pagado, asignar fecha de pago actual
             if ($validatedData['estado'] === 'pagado') {
                 $cuota->fecha_pago = now()->format('Y-m-d');
@@ -1529,7 +1613,7 @@ class ManualSalesController extends Controller
                 // Si se marca como pendiente, quitar la fecha de pago
                 $cuota->fecha_pago = null;
             }
-            
+
             $cuota->save();
 
             // Registrar la acción en el log
@@ -1549,20 +1633,17 @@ class ManualSalesController extends Controller
                     'fecha_pago' => $cuota->fecha_pago
                 ]
             ]);
-
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Datos de validación incorrectos',
                 'errors' => $e->errors()
             ], 422);
-
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'La cuota especificada no existe'
             ], 404);
-
         } catch (\Exception $e) {
             Log::error('Error al actualizar estado de cuota', [
                 'error' => $e->getMessage(),
@@ -1576,7 +1657,4 @@ class ManualSalesController extends Controller
             ], 500);
         }
     }
-
-   
-        
 }

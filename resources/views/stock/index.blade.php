@@ -7,21 +7,7 @@
                 <i class="mdi mdi-package-variant"></i>
             </span> Historial Stock
         </h3>
-        <nav aria-label="breadcrumb" class="d-flex align-items-center gap-2">
-
-            <button class="btn btn-danger btn-sm dropdown-toggle" type="button" id="tutorialDropdown" data-bs-toggle="dropdown"
-                aria-expanded="false">
-                Tutoriales
-            </button>
-            <ul class="dropdown-menu" aria-labelledby="tutorialDropdown">
-                <li>
-                    <a class="dropdown-item" href="#" data-bs-toggle="modal"
-                        data-bs-target="#modalTutorialListar">Listar</a>
-                </li>
-
-            </ul>
-
-        </nav>
+      
     </div>
     <div class="row">
         <div class="card shadow" bis_skin_checked="1">
@@ -72,6 +58,10 @@
                                                         rowspan="1" colspan="1"
                                                         aria-label="Base Price: activate to sort column ascending"
                                                         style="width: 145.609px;background:#f5f5f5;">Historial</th>
+                                                    <th class="sorting" tabindex="0" aria-controls="order-listing"
+                                                        rowspan="1" colspan="1"
+                                                        aria-label="Base Price: activate to sort column ascending"
+                                                        style="width: 145.609px;background:#f5f5f5;">Editar</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -88,6 +78,13 @@
                                                                     data-id="{{ $stock->product->id }}"
                                                                     data-product="{{ $stock->product->name }}">
                                                                     <i class="mdi mdi-eye"></i>
+                                                                </button>
+                                                            </td>
+                                                            <td>
+                                                                <button type="button"
+                                                                    class="btn btn-info p-2 editStockButton"
+                                                                    data-id="{{ $stock->id }}">
+                                                                    Editar
                                                                 </button>
                                                             </td>
                                                         </tr>
@@ -110,38 +107,121 @@
 
 
     @include('stock.historial')
-    @extends('stock.tutoriales')
+    @extends('stock.edit')
 @endsection
 
 @section('script')
     <!-- Scripts necesarios para exportar -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    {{-- consultar show y editar --}}
+    <script>
+        $(document).ready(function() {
+            $('.editStockButton').click(function() {
+                var stockId = $(this).data('id');
+                $(".error-message").text("");
+                $.ajax({
+                    url: '{{ url('stock') }}/' + stockId + '/edit',
+                    type: "GET",
+                    success: function(response) {
+                        $('#editstock_id').val(response.id);
+                        $('#editstock').val(response.stock);
+                        // Bootstrap 5: abrir modal correctamente
+                        if (typeof bootstrap !== 'undefined') {
+                            var modal = new bootstrap.Modal(document.getElementById(
+                                'modalEditStock'));
+                            modal.show();
+                        } else {
+                            // Bootstrap 4 fallback
+                            $('#modalEditStock').modal('show');
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'No se pudo cargar la información del stock.'
+                        });
+                    }
+                });
+            });
+
+            $('#editStockForm').submit(function(e) {
+                e.preventDefault();
+                var formData = new FormData(this);
+                var stockId = $('#editstock_id').val();
+
+                Swal.fire({
+                    title: 'Guardando...',
+                    text: 'Por favor, espera.',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                $.ajax({
+                    url: '{{ route('Stock.update', '') }}/' + stockId,
+                    method: 'POST',
+                    data: formData,
+                    contentType: false,
+                    processData: false,
+                    success: function(response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: response.message,
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    },
+                    error: function(xhr) {
+                        let errors = xhr.responseJSON.errors;
+                        $.each(errors, function(key, value) {
+                            $(`[data-error="${key}"]`).html(value[0]);
+                        });
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: "Revisa los datos ingresados",
+                            timer: 2000,
+                            showConfirmButton: false
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+
     <script>
         // Exportar a Excel
         function exportToExcel() {
             // Obtener la tabla filtrada visible
             const table = document.getElementById('order-listing');
-            
+
             // Crear una copia de la tabla solo con las filas visibles
             const visibleTable = table.cloneNode(true);
             const tbody = visibleTable.querySelector('tbody');
             const rows = Array.from(tbody.querySelectorAll('tr'));
-            
+
             // Remover filas ocultas (DataTable las oculta con display: none)
             rows.forEach(row => {
                 if (row.style.display === 'none') {
                     row.remove();
                 }
             });
-            
+
             // Remover la columna de historial (última columna)
             const headers = visibleTable.querySelectorAll('thead th');
             const lastHeaderIndex = headers.length - 1;
             if (headers[lastHeaderIndex]) {
                 headers[lastHeaderIndex].remove();
             }
-            
+
             const dataRows = visibleTable.querySelectorAll('tbody tr');
             dataRows.forEach(row => {
                 const cells = row.querySelectorAll('td');
@@ -149,11 +229,13 @@
                     cells[lastHeaderIndex].remove();
                 }
             });
-            
-            const workbook = XLSX.utils.table_to_book(visibleTable, {sheet: "Stock"});
+
+            const workbook = XLSX.utils.table_to_book(visibleTable, {
+                sheet: "Stock"
+            });
             const fileName = `stock_${new Date().toISOString().slice(0,10)}.xlsx`;
             XLSX.writeFile(workbook, fileName);
-            
+
             Swal.fire({
                 icon: 'success',
                 title: 'Excel generado',
@@ -177,13 +259,13 @@
 
             // Obtener filtros actuales
             const searchValue = document.querySelector('input[type="search"]')?.value || '';
-            const url = new URL('{{ route("stock.excel") }}', window.location.origin);
+            const url = new URL('{{ route('stock.excel') }}', window.location.origin);
             if (searchValue) {
                 url.searchParams.append('search', searchValue);
             }
 
             window.open(url.toString(), '_blank');
-            
+
             setTimeout(() => {
                 Swal.fire({
                     icon: 'success',
@@ -209,13 +291,13 @@
 
             // Obtener filtros actuales
             const searchValue = document.querySelector('input[type="search"]')?.value || '';
-            const url = new URL('{{ route("stock.pdf") }}', window.location.origin);
+            const url = new URL('{{ route('stock.pdf') }}', window.location.origin);
             if (searchValue) {
                 url.searchParams.append('search', searchValue);
             }
 
             window.open(url.toString(), '_blank');
-            
+
             setTimeout(() => {
                 Swal.fire({
                     icon: 'success',
@@ -230,7 +312,7 @@
         // Capturar tabla como imagen
         function captureTable() {
             const tableContainer = document.querySelector('.table-responsive');
-            
+
             Swal.fire({
                 title: 'Generando captura...',
                 text: 'Por favor, espera.',
@@ -247,13 +329,13 @@
                 backgroundColor: '#ffffff'
             }).then(canvas => {
                 Swal.close();
-                
+
                 // Crear enlace de descarga
                 const link = document.createElement('a');
                 link.download = `tabla_stock_${new Date().toISOString().slice(0,10)}.png`;
                 link.href = canvas.toDataURL();
                 link.click();
-                
+
                 Swal.fire({
                     icon: 'success',
                     title: 'Captura realizada',
@@ -277,23 +359,26 @@
         // Exportar historial a Excel
         function exportHistorialToExcel() {
             const table = document.getElementById('order-listing-2');
-            
+
             // Crear una copia de la tabla solo con las filas visibles
             const visibleTable = table.cloneNode(true);
             const tbody = visibleTable.querySelector('tbody');
             const rows = Array.from(tbody.querySelectorAll('tr'));
-            
+
             // Remover filas ocultas
             rows.forEach(row => {
                 if (row.style.display === 'none') {
                     row.remove();
                 }
             });
-            
-            const workbook = XLSX.utils.table_to_book(visibleTable, {sheet: "Historial Stock"});
-            const fileName = `historial_stock_${currentProductName.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0,10)}.xlsx`;
+
+            const workbook = XLSX.utils.table_to_book(visibleTable, {
+                sheet: "Historial Stock"
+            });
+            const fileName =
+                `historial_stock_${currentProductName.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0,10)}.xlsx`;
             XLSX.writeFile(workbook, fileName);
-            
+
             Swal.fire({
                 icon: 'success',
                 title: 'Excel generado',
@@ -324,11 +409,11 @@
                 }
             });
 
-            const url = new URL('{{ route("stock.historial.excel") }}', window.location.origin);
+            const url = new URL('{{ route('stock.historial.excel') }}', window.location.origin);
             url.searchParams.append('product_id', currentProductId);
 
             window.open(url.toString(), '_blank');
-            
+
             setTimeout(() => {
                 Swal.fire({
                     icon: 'success',
@@ -361,11 +446,11 @@
                 }
             });
 
-            const url = new URL('{{ route("stock.historial.pdf") }}', window.location.origin);
+            const url = new URL('{{ route('stock.historial.pdf') }}', window.location.origin);
             url.searchParams.append('product_id', currentProductId);
 
             window.open(url.toString(), '_blank');
-            
+
             setTimeout(() => {
                 Swal.fire({
                     icon: 'success',
@@ -380,7 +465,7 @@
         // Capturar historial como imagen
         function captureHistorialTable() {
             const tableContainer = document.querySelector('#exampleModal-2 .table-responsive');
-            
+
             Swal.fire({
                 title: 'Generando captura...',
                 text: 'Por favor, espera.',
@@ -397,13 +482,14 @@
                 backgroundColor: '#ffffff'
             }).then(canvas => {
                 Swal.close();
-                
+
                 // Crear enlace de descarga
                 const link = document.createElement('a');
-                link.download = `historial_stock_${currentProductName.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0,10)}.png`;
+                link.download =
+                    `historial_stock_${currentProductName.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0,10)}.png`;
                 link.href = canvas.toDataURL();
                 link.click();
-                
+
                 Swal.fire({
                     icon: 'success',
                     title: 'Captura realizada',

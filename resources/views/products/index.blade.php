@@ -284,8 +284,8 @@
     </script>
     {{-- eliminar un producto --}}
     <script>
-        $(document).ready(function() {
-            $('.deleteProduct').click(function() {
+            $(document).on('click', '.deleteProduct', function() {
+
                 let form = $(this).closest("form");
                 Swal.fire({
                     title: "¿Estás seguro?",
@@ -337,7 +337,7 @@
                     }
                 });
             });
-        });
+        
     </script>
 
     {{-- Scripts para exportaciones --}}

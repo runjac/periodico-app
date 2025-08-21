@@ -183,10 +183,11 @@
             @foreach($manualSales as $sale)
                 @php
                     $isAnulado = $sale->receipts->creditNote ? true : false;
+                    $isAnuladoCampo = isset($sale->receipts->anulado) && strtolower($sale->receipts->anulado) === 'anulado';
                     $total = $sale->receipts->total ?? 0;
                     $totalGeneral += $total;
                     
-                    if($isAnulado) {
+                    if( $isAnuladoCampo) {
                         $totalAnulados += $total;
                         $contadorAnulados++;
                     } else {
@@ -208,8 +209,8 @@
                     <td>{{ $sale->receipts->payment_type ?? 'N/A' }}</td>
                     <td class="text-right amount-cell">S/ {{ number_format($total, 2) }}</td>
                     <td class="text-center">
-                        <span class="{{ $isAnulado ? 'status-cancelled' : 'status-active' }}">
-                            {{ $isAnulado ? 'Anulado' : 'Activo' }}
+                        <span class="{{ ($isAnulado || $isAnuladoCampo) ? 'status-cancelled' : 'status-active' }}">
+                            {{ ($isAnulado || $isAnuladoCampo) ? 'Anulado' : 'Activo' }}
                         </span>
                     </td>
                     <td class="products-cell">{{ $productos }}</td>
